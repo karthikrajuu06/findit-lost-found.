@@ -12,8 +12,10 @@ import com.findit.api.exception.BadRequestException;
 import com.findit.api.exception.ResourceNotFoundException;
 import com.findit.api.repository.CategoryRepository;
 import com.findit.api.repository.FoundItemRepository;
+import com.findit.api.repository.ItemSpecifications;
 import com.findit.api.repository.LostItemRepository;
 import com.findit.api.repository.UserRepository;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -66,7 +68,9 @@ public class ItemService {
         LostItem saved = lostRepo.save(lostItem);
 
         // Smart match: Check if someone already found a similar item in the same category
-        List<FoundItem> matches = foundRepo.searchFoundItems(saved.getName(), category.getName(), null);
+        List<FoundItem> matches = foundRepo.findAll(
+                ItemSpecifications.filter(saved.getName(), category.getName(), null),
+                Sort.by(Sort.Direction.DESC, "date"));
         for (FoundItem f : matches) {
             if (f.getStatus() == ItemStatus.OPEN && !f.getUser().getId().equals(user.getId())) {
                 notificationService.notifyUser(user.getId(),
@@ -83,7 +87,10 @@ public class ItemService {
         String cat = (category != null && !category.trim().isEmpty()) ? category.trim() : null;
         String loc = (location != null && !location.trim().isEmpty()) ? location.trim() : null;
 
-        return lostRepo.searchLostItems(kw, cat, loc).stream()
+        return lostRepo.findAll(
+                        ItemSpecifications.filter(kw, cat, loc),
+                        Sort.by(Sort.Direction.DESC, "date"))
+                .stream()
                 .map(ItemResponse::fromLostItem)
                 .collect(Collectors.toList());
     }
@@ -132,7 +139,9 @@ public class ItemService {
         FoundItem saved = foundRepo.save(foundItem);
 
         // Smart match: notify owners who reported losing a matching item
-        List<LostItem> matches = lostRepo.searchLostItems(saved.getName(), category.getName(), null);
+        List<LostItem> matches = lostRepo.findAll(
+                ItemSpecifications.filter(saved.getName(), category.getName(), null),
+                Sort.by(Sort.Direction.DESC, "date"));
         for (LostItem l : matches) {
             if (l.getStatus() == ItemStatus.OPEN && !l.getUser().getId().equals(user.getId())) {
                 notificationService.notifyUser(l.getUser().getId(),
@@ -148,7 +157,10 @@ public class ItemService {
         String cat = (category != null && !category.trim().isEmpty()) ? category.trim() : null;
         String loc = (location != null && !location.trim().isEmpty()) ? location.trim() : null;
 
-        return foundRepo.searchFoundItems(kw, cat, loc).stream()
+        return foundRepo.findAll(
+                        ItemSpecifications.filter(kw, cat, loc),
+                        Sort.by(Sort.Direction.DESC, "date"))
+                .stream()
                 .map(ItemResponse::fromFoundItem)
                 .collect(Collectors.toList());
     }

@@ -1,0 +1,44 @@
+databases:
+  - name: findit-db
+    databaseName: findit_db
+    user: findit_user
+    plan: free
+    region: oregon
+
+services:
+  - type: web
+    name: findit-backend
+    runtime: docker
+    region: oregon
+    plan: free
+    branch: main
+    rootDir: src/findit-api
+    dockerfilePath: Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: DB_HOST
+        fromDatabase:
+          name: findit-db
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: findit-db
+          property: port
+      - key: DB_NAME
+        fromDatabase:
+          name: findit-db
+          property: database
+      - key: DB_USERNAME
+        fromDatabase:
+          name: findit-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: findit-db
+          property: password
+      - key: CORS_ALLOWED_ORIGINS
+        value: https://findit-lost-found.vercel.app
+      - key: JPA_DDL_AUTO
+        value: update
+      - key: JPA_SHOW_SQL
+        value: "false"
