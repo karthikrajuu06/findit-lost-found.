@@ -1,4 +1,13 @@
-const API_BASE_URL = 'http://localhost:8080/api';
+const rawBaseUrl = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
+
+if (!rawBaseUrl && import.meta.env.PROD) {
+  console.warn(
+    'VITE_API_BASE_URL is not configured. Set it in your Vercel Environment Variables to connect to the live backend.'
+  );
+}
+
+const resolvedBase = rawBaseUrl || 'http://localhost:8080';
+const API_BASE_URL = resolvedBase.endsWith('/api') ? resolvedBase : `${resolvedBase}/api`;
 
 async function request(endpoint, options = {}) {
   const url = `${API_BASE_URL}${endpoint}`;

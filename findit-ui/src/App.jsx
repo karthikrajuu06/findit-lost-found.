@@ -13,8 +13,13 @@ import { api } from './api';
 export default function App() {
   // Authentication State
   const [user, setUser] = useState(() => {
-    const saved = localStorage.getItem('findit_user');
-    return saved ? JSON.parse(saved) : null;
+    try {
+      const saved = localStorage.getItem('findit_user');
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      localStorage.removeItem('findit_user');
+      return null;
+    }
   });
 
   // Navigation & View State
