@@ -1,11 +1,6 @@
 package com.findit.api;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.findit.api.dto.ClaimCreateRequest;
-import com.findit.api.dto.ItemCreateRequest;
-import com.findit.api.dto.UserLoginRequest;
-import com.findit.api.dto.UserRegisterRequest;
+import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -28,8 +23,6 @@ class FinditApiApplicationTests {
     @Autowired
     private MockMvc mockMvc;
 
-    private final ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
-
     @Test
     void contextLoadsAndHealthEndpointWorks() throws Exception {
         mockMvc.perform(get("/api/health")
@@ -44,35 +37,59 @@ class FinditApiApplicationTests {
         // 1. Register Finder & Claimant
         MvcResult finderRes = mockMvc.perform(post("/api/users/register")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(
-                                new UserRegisterRequest("Alice Finder", "alice.pg@test.edu", "secret123", "9876543210"))))
+                        .content("""
+                                {
+                                  "name": "Alice Finder",
+                                  "email": "alice.pg@test.edu",
+                                  "password": "secret123",
+                                  "phone": "9876543210"
+                                }
+                                """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.email").value("alice.pg@test.edu"))
                 .andReturn();
-        int finderId = objectMapper.readTree(finderRes.getResponse().getContentAsString()).get("id").asInt();
+        int finderId = JsonPath.read(finderRes.getResponse().getContentAsString(), "$.id");
 
         MvcResult ownerRes = mockMvc.perform(post("/api/users/register")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(
-                                new UserRegisterRequest("Bob Owner", "bob.pg@test.edu", "secret123", "9876543211"))))
+                        .content("""
+                                {
+                                  "name": "Bob Owner",
+                                  "email": "bob.pg@test.edu",
+                                  "password": "secret123",
+                                  "phone": "9876543211"
+                                }
+                                """))
                 .andExpect(status().isCreated())
                 .andReturn();
-        int ownerId = objectMapper.readTree(ownerRes.getResponse().getContentAsString()).get("id").asInt();
+        int ownerId = JsonPath.read(ownerRes.getResponse().getContentAsString(), "$.id");
 
         // 2. Login
         mockMvc.perform(post("/api/users/login")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(
-                                new UserLoginRequest("bob.pg@test.edu", "secret123"))))
+                        .content("""
+                                {
+                                  "email": "bob.pg@test.edu",
+                                  "password": "secret123"
+                                }
+                                """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Bob Owner"));
 
         // 3. Report Lost Item
+        String today = LocalDate.now().toString();
         mockMvc.perform(post("/api/items/lost")
                         .param("userId", String.valueOf(ownerId))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(
-                                new ItemCreateRequest("Blue Wallet", "Leather wallet with metro card", "Library", "WALLET", LocalDate.now(), null))))
+                        .content("""
+                                {
+                                  "name": "Blue Wallet",
+                                  "description": "Leather wallet with metro card",
+                                  "location": "Library",
+                                  "category": "WALLET",
+                                  "date": "%s"
+                                }
+                                """.formatted(today)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.type").value("LOST"));
 
@@ -93,11 +110,18 @@ class FinditApiApplicationTests {
         MvcResult foundRes = mockMvc.perform(post("/api/items/found")
                         .param("userId", String.valueOf(finderId))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(
-                                new ItemCreateRequest("Blue Wallet", "Found near reading room", "Library 1st Floor", "WALLET", LocalDate.now(), null))))
+                        .content("""
+                                {
+                                  "name": "Blue Wallet",
+                                  "description": "Found near reading room",
+                                  "location": "Library 1st Floor",
+                                  "category": "WALLET",
+                                  "date": "%s"
+                                }
+                                """.formatted(today)))
                 .andExpect(status().isCreated())
                 .andReturn();
-        int foundId = objectMapper.readTree(foundRes.getResponse().getContentAsString()).get("id").asInt();
+        int foundId = JsonPath.read(foundRes.getResponse().getContentAsString(), "$.id");
 
         // 6. Retrieve Found Items
         mockMvc.perform(get("/api/items/found"))
@@ -108,10 +132,15 @@ class FinditApiApplicationTests {
         MvcResult claim1Res = mockMvc.perform(post("/api/claims")
                         .param("claimantId", String.valueOf(ownerId))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new ClaimCreateRequest(foundId, "Initial wrong guess"))))
+                        .content("""
+                                {
+                                  "foundItemId": %d,
+                                  "proofDetails": "Initial wrong guess"
+                                }
+                                """.formatted(foundId)))
                 .andExpect(status().isCreated())
                 .andReturn();
-        int claim1Id = objectMapper.readTree(claim1Res.getResponse().getContentAsString()).get("id").asInt();
+        int claim1Id = JsonPath.read(claim1Res.getResponse().getContentAsString(), "$.id");
 
         mockMvc.perform(put("/api/claims/{id}/reject", claim1Id)
                         .param("reviewerId", String.valueOf(finderId)))
@@ -121,10 +150,15 @@ class FinditApiApplicationTests {
         MvcResult claim2Res = mockMvc.perform(post("/api/claims")
                         .param("claimantId", String.valueOf(ownerId))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new ClaimCreateRequest(foundId, "Contains student ID #4412"))))
+                        .content("""
+                                {
+                                  "foundItemId": %d,
+                                  "proofDetails": "Contains student ID #4412"
+                                }
+                                """.formatted(foundId)))
                 .andExpect(status().isCreated())
                 .andReturn();
-        int claim2Id = objectMapper.readTree(claim2Res.getResponse().getContentAsString()).get("id").asInt();
+        int claim2Id = JsonPath.read(claim2Res.getResponse().getContentAsString(), "$.id");
 
         mockMvc.perform(put("/api/claims/{id}/approve", claim2Id)
                         .param("reviewerId", String.valueOf(finderId)))
@@ -144,13 +178,9 @@ class FinditApiApplicationTests {
                 .andExpect(status().isNoContent());
 
         // 9. Dashboard Stats
-        MvcResult statsRes = mockMvc.perform(get("/api/dashboard/stats"))
+        mockMvc.perform(get("/api/dashboard/stats"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.resolvedFoundItems", greaterThanOrEqualTo(1)))
-                .andReturn();
-        JsonNode stats = objectMapper.readTree(statsRes.getResponse().getContentAsString());
-        if (stats.get("totalUsers").asInt() < 2) {
-            throw new AssertionError("Expected at least 2 users in dashboard stats");
-        }
+                .andExpect(jsonPath("$.totalUsers", greaterThanOrEqualTo(2)));
     }
 }
