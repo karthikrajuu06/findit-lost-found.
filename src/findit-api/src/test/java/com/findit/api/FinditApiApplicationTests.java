@@ -26,9 +26,9 @@ class FinditApiApplicationTests {
     @Test
     void contextLoadsAndHealthEndpointWorks() throws Exception {
         mockMvc.perform(get("/api/health")
-                        .header("Origin", "https://findit-lost-found.vercel.app"))
+                        .header("Origin", "https://findit-lost-found-six.vercel.app"))
                 .andExpect(status().isOk())
-                .andExpect(header().string("Access-Control-Allow-Origin", "https://findit-lost-found.vercel.app"))
+                .andExpect(header().string("Access-Control-Allow-Origin", "https://findit-lost-found-six.vercel.app"))
                 .andExpect(jsonPath("$.status").value("UP"));
     }
 
@@ -95,9 +95,9 @@ class FinditApiApplicationTests {
 
         // 4. Search Lost Items with NULL & non-null filters (verifies PostgreSQL-safe Specifications)
         mockMvc.perform(get("/api/items/lost")
-                        .header("Origin", "https://findit-lost-found.vercel.app"))
+                        .header("Origin", "https://findit-lost-found-six.vercel.app"))
                 .andExpect(status().isOk())
-                .andExpect(header().string("Access-Control-Allow-Origin", "https://findit-lost-found.vercel.app"))
+                .andExpect(header().string("Access-Control-Allow-Origin", "https://findit-lost-found-six.vercel.app"))
                 .andExpect(jsonPath("$", hasSize(greaterThanOrEqualTo(1))));
 
         mockMvc.perform(get("/api/items/lost")
